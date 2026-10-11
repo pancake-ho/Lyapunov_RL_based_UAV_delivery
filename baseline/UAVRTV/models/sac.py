@@ -48,18 +48,26 @@ def mlp(i, o, hidden):
 
 
 class SACAgent:
+    """Paper value-network SAC: Gaussian actor, one Q, V and a target V.
+
+    Latent tanh outputs are deterministically mapped to shared discrete points /
+    qualities by the environment. Fixed alpha is an implementation setting;
+    the paper does not report its numerical value.
+    """
     def __init__(self, obs_dim, act_dim, s):
+        if s.AUTO_ALPHA:
+            raise ValueError("Paper value-network SAC uses fixed ALPHA; set AUTO_ALPHA=False")
         self.s, self.device, self.act_dim = s, torch.device(s.DEVICE), act_dim
+        self.alpha = float(s.ALPHA)
         self.actor = mlp(obs_dim, 2 * act_dim, s.HIDDEN_DIMS).to(self.device)
-        self.q1 = mlp(obs_dim + act_dim, 1, s.HIDDEN_DIMS).to(self.device)
-        self.q2 = mlp(obs_dim + act_dim, 1, s.HIDDEN_DIMS).to(self.device)
-        self.q1_t, self.q2_t = deepcopy(self.q1), deepcopy(self.q2)
-        for p in list(self.q1_t.parameters()) + list(self.q2_t.parameters()):
-            p.requires_grad_(False)
+        self.q = mlp(obs_dim + act_dim, 1, s.HIDDEN_DIMS).to(self.device)
+        self.v = mlp(obs_dim, 1, s.HIDDEN_DIMS).to(self.device)
+        self.v_target = deepcopy(self.v)
+        for parameter in self.v_target.parameters():
+            parameter.requires_grad_(False)
         self.actor_opt = torch.optim.Adam(self.actor.parameters(), lr=s.LR)
-        self.critic_opt = torch.optim.Adam(list(self.q1.parameters()) + list(self.q2.parameters()), lr=s.LR)
-        self.log_alpha = torch.tensor(np.log(s.ALPHA), dtype=torch.float32, device=self.device, requires_grad=True)
-        self.alpha_opt = torch.optim.Adam([self.log_alpha], lr=s.LR)
+        self.critic_opt = torch.optim.Adam(self.q.parameters(), lr=s.LR)
+        self.value_opt = torch.optim.Adam(self.v.parameters(), lr=s.LR)
         self.updates = 0
 
     def distribution(self, obs):
@@ -84,70 +92,70 @@ class SACAgent:
         return action.cpu().numpy()
 
     def update(self, batch):
-        b = {k: v.to(self.device) for k, v in batch.items()}
-        alpha = self.log_alpha.exp().detach() if self.s.AUTO_ALPHA else torch.tensor(self.s.ALPHA, device=self.device)
+        b = {k: value.to(self.device) for k, value in batch.items()}
+        # Eq.38/39: r + gamma * target V(next state), never target Q.
         with torch.no_grad():
-            next_action, next_logp = self.sample(b["next_obs"], b["next_mask"])
-            pair = torch.cat((b["next_obs"], next_action), -1)
-            target = b["rew"] + self.s.GAMMA * (1 - b["done"]) * (
-                torch.minimum(self.q1_t(pair), self.q2_t(pair)) - alpha * next_logp)
+            q_target = b["rew"] + self.s.GAMMA * (1 - b["done"]) * self.v_target(b["next_obs"])
         pair = torch.cat((b["obs"], b["act"]), -1)
-        critic_loss = (self.q1(pair) - target).square().mean() + (self.q2(pair) - target).square().mean()
+        critic_loss = .5 * (self.q(pair) - q_target).square().mean()
         self.critic_opt.zero_grad(set_to_none=True)
         critic_loss.backward()
         self.critic_opt.step()
 
-        critic_parameters = list(self.q1.parameters()) + list(self.q2.parameters())
-        for p in critic_parameters:
-            p.requires_grad_(False)
+        # Eq.35/36: V(s) regresses to E[Q(s,a) - alpha log pi(a|s)].
+        with torch.no_grad():
+            action, logp = self.sample(b["obs"], b["mask"])
+            v_target = self.q(torch.cat((b["obs"], action), -1)) - self.alpha * logp
+        value_loss = .5 * (self.v(b["obs"]) - v_target).square().mean()
+        self.value_opt.zero_grad(set_to_none=True)
+        value_loss.backward()
+        self.value_opt.step()
+
+        for parameter in self.q.parameters():
+            parameter.requires_grad_(False)
         action, logp = self.sample(b["obs"], b["mask"])
-        pair = torch.cat((b["obs"], action), -1)
-        actor_loss = (alpha * logp - torch.minimum(self.q1(pair), self.q2(pair))).mean()
+        # The V baseline in Eq.45 is independent of actor parameters.
+        actor_loss = (self.alpha * logp - self.q(torch.cat((b["obs"], action), -1))
+                      + self.v(b["obs"]).detach()).mean()
         self.actor_opt.zero_grad(set_to_none=True)
         actor_loss.backward()
         self.actor_opt.step()
-        for p in critic_parameters:
-            p.requires_grad_(True)
-
-        alpha_loss = torch.zeros((), device=self.device)
-        if self.s.AUTO_ALPHA:
-            target_entropy = -b["mask"].sum(-1, keepdim=True)
-            alpha_loss = -(self.log_alpha * (logp.detach() + target_entropy)).mean()
-            self.alpha_opt.zero_grad(set_to_none=True)
-            alpha_loss.backward()
-            self.alpha_opt.step()
+        for parameter in self.q.parameters():
+            parameter.requires_grad_(True)
+        # Eq.42: only the target value network receives a Polyak update.
         with torch.no_grad():
-            for source, target_net in ((self.q1, self.q1_t), (self.q2, self.q2_t)):
-                for p, target_parameter in zip(source.parameters(), target_net.parameters()):
-                    target_parameter.lerp_(p, self.s.TAU)
+            for source, target in zip(self.v.parameters(), self.v_target.parameters()):
+                target.lerp_(source, self.s.TAU)
         self.updates += 1
-        values = [critic_loss.item(), actor_loss.item(), alpha_loss.item(), self.log_alpha.exp().item()]
-        if not np.isfinite(values).all() or not all(torch.isfinite(p).all() for net in self.networks().values() for p in net.parameters()):
+        values = [critic_loss.item(), actor_loss.item(), value_loss.item(), self.alpha]
+        if not np.isfinite(values).all() or not all(
+                torch.isfinite(p).all() for net in self.networks().values() for p in net.parameters()):
             raise RuntimeError("Nonfinite SAC update; resume the last episode checkpoint")
-        return dict(zip(("critic_loss", "actor_loss", "alpha_loss", "alpha"), values))
+        return dict(zip(("critic_loss", "actor_loss", "value_loss", "alpha"), values))
 
     def networks(self):
-        return dict(actor=self.actor, q1=self.q1, q2=self.q2, q1_target=self.q1_t, q2_target=self.q2_t)
+        return dict(actor=self.actor, q=self.q, v=self.v, v_target=self.v_target)
 
     def state(self, training=False):
         saved = dict(networks={k: n.state_dict() for k, n in self.networks().items()},
-                     log_alpha=self.log_alpha.detach().cpu(), updates=self.updates)
+                     alpha=self.alpha, updates=self.updates)
         if training:
-            saved["optimizers"] = dict(actor=self.actor_opt.state_dict(), critic=self.critic_opt.state_dict(), alpha=self.alpha_opt.state_dict())
+            saved["optimizers"] = dict(actor=self.actor_opt.state_dict(),
+                critic=self.critic_opt.state_dict(), value=self.value_opt.state_dict())
         return saved
 
     def restore(self, saved, training=False):
+        if set(saved["networks"]) != set(self.networks()) or saved["alpha"] != self.alpha:
+            raise ValueError("SAC structure / fixed temperature differs; start a new run")
         for key, net in self.networks().items():
             net.load_state_dict(saved["networks"][key], strict=True)
             if not all(torch.isfinite(v).all() for v in net.state_dict().values()):
                 raise ValueError("Nonfinite SAC checkpoint")
-        with torch.no_grad():
-            self.log_alpha.copy_(saved["log_alpha"].to(self.device))
         self.updates = int(saved["updates"])
-        if not torch.isfinite(self.log_alpha) or self.updates < 0:
-            raise ValueError("Invalid temperature/update count")
+        if self.updates < 0:
+            raise ValueError("Invalid SAC update count")
         if training:
-            for key, optimizer in (("actor", self.actor_opt), ("critic", self.critic_opt), ("alpha", self.alpha_opt)):
+            for key, optimizer in (("actor", self.actor_opt), ("critic", self.critic_opt), ("value", self.value_opt)):
                 optimizer.load_state_dict(saved["optimizers"][key])
 
     def sizes(self):

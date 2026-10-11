@@ -32,7 +32,8 @@ def selected(path, s):
     for k, value in saved["spec"]["learning"].items():
         setattr(settings, k, value)
     for k, field in (("BETA", "beta"), ("DELTA", "delta_per_bps"), ("PHI", "phi_per_second"),
-                     ("VARSIGMA", "varsigma_per_joule"), ("REWARD_SCALE", "scale")):
+                     ("VARSIGMA", "varsigma_per_joule"), ("REWARD_SCALE", "scale"),
+                     ("ENCODING_TIME_S", "encoding_time_s"), ("DECODING_TIME_S", "decoding_time_s")):
         setattr(settings, k, reward[field])
     cfg = replace(cfg, device=s.DEVICE)
     shape = SharedUAVRTVEnv(cfg)
@@ -114,7 +115,8 @@ def sweep(s):
     c.write_rows(root / "episodes.csv", state["rows"])
     metrics = ("stall_time_ratio", "stall_user_slot_ratio", "average_quality_utility", "unique_served_user_ratio",
         "delivery_user_slot_ratio", "playback_fulfillment_ratio", "hire_rate", "energy_consumed_j",
-        "hiring_cost_total", "uavrtv_reward_per_region_slot", "paper_qoe_per_user_slot")
+        "hiring_cost_total", "uavrtv_reward_per_region_slot", "uavrtv_qoe_per_user_slot", "paper_qoe_per_user_slot",
+        "propulsion_energy_j", "communication_energy_j", "negative_delay_request_ratio")
     means = []
     for snr in s.SNR_OFFSETS_DB:
         cell = [r for r in state["rows"] if r["snr_offset_db"] == snr]

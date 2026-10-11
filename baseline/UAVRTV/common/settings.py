@@ -29,10 +29,11 @@ def validate(s):
     require(s.BATCH_SIZE <= s.BUFFER_SIZE and s.START_TRANSITIONS >= 0, "Bad replay/warmup")
     require(s.HIDDEN_DIMS and all(type(n) is int and n > 0 for n in s.HIDDEN_DIMS), "Bad network")
     require(all(math.isfinite(float(getattr(s, k))) and getattr(s, k) >= 0
-                for k in ("BETA", "DELTA", "PHI", "VARSIGMA")), "Bad reward coefficients")
+                for k in ("BETA", "DELTA", "PHI", "VARSIGMA", "ENCODING_TIME_S", "DECODING_TIME_S")), "Bad reward coefficients")
     require(s.REWARD_SCALE > 0 and math.isfinite(s.REWARD_SCALE), "Bad reward scale")
     require(s.LR > 0 and math.isfinite(s.LR) and s.ALPHA > 0 and math.isfinite(s.ALPHA)
             and 0 <= s.GAMMA < 1 and 0 < s.TAU <= 1, "Bad SAC settings")
+    require(s.AUTO_ALPHA is False, "Paper SAC requires fixed ALPHA / AUTO_ALPHA=False")
     require(s.WALLTIME_SECONDS > s.RESERVE_SECONDS >= 0 and s.MAX_NEW_EPISODES >= 0, "Bad budget")
     require(s.TRACE_EVERY > 0 and s.DOMINANCE_RATIO > 1, "Bad trace/diagnostic settings")
     require(s.TRAIN_SEED >= 0 and s.VAL_SEED >= 0 and s.VAL_OFFSET >= 0 and s.TEST_OFFSET >= 0, "Bad seeds/IDs")
@@ -56,6 +57,8 @@ def common_config(s):
                 for k, v in runtime["code_sha256"].items()}
     current = {k: v for k, v in c.source_hashes().items() if k.startswith("proposed/")}
     verification = c.verify_shared_sources(expected, current, raw.get("config", raw))
+    require(cfg.delivery_mode == "all_or_nothing", "Shared all_or_nothing delivery required")
+    require(cfg.uav_capacity <= cfg.uav_power_levels - 1, "Common power ladder cannot represent positive reserved power")
     require(cfg.num_quality_levels == 4, "Four common PSNR levels required")
     require(math.isclose(cfg.playback_chunks_per_slot, cfg.slot_duration_s, abs_tol=1e-10),
             "Shared NDTVS observer requires one-second chunks")
@@ -68,8 +71,14 @@ def common_config(s):
 def experiment_spec(s, cfg):
     import baseline.NDTVS.api as c
     from baseline.UAVRTV.rewards.paper import definition
+    from baseline.UAVRTV.environment.transmission import definition as transmission_definition
     learning = {key: getattr(s, key) for key in ("HIDDEN_DIMS", "LR", "GAMMA", "TAU", "ALPHA",
         "AUTO_ALPHA", "BATCH_SIZE", "BUFFER_SIZE", "START_TRANSITIONS", "UPDATES_PER_SLOT")}
-    return c.jsonable(dict(version="uavrtv-shared-sac-v1", common_config=asdict(cfg),
+    return c.jsonable(dict(version="uavrtv-paper-sac-v2",
+        controller=dict(hiring="always when common hover points are feasible",
+            action="frame hover point and slot UAV quality; continuous latent discretization",
+            scheduler="frame low-buffer RSU first, then UAV residual; region restriction",
+            sac="Gaussian actor + one Q + V + target V; fixed alpha; no DPP candidate solver"),
+        transmission=transmission_definition(cfg), common_config=asdict(cfg),
         learning=learning, reward=definition(s, cfg), validation=dict(seed=s.VAL_SEED,
         offset=s.VAL_OFFSET, episodes=s.VAL_EPISODES, every=s.VAL_EVERY)))
