@@ -15,7 +15,7 @@ from baseline.NDTVS.analysis.cli import audit, compare
 class BaselineTests(unittest.TestCase):
     def setUp(self):
         torch.set_num_threads(1)
-        self.cfg = replace(n.HPPOConfig(), num_regions=2, users_per_region=4,
+        self.cfg = replace(n.PolicyConfig(), num_regions=2, users_per_region=4,
                            num_frames=2, frame_slots=3, hidden_dims=(32, 32),
                            ppo_minibatch_size=32, ppo_update_epochs=2, device="cpu")
         self.tmp = tempfile.TemporaryDirectory()
@@ -27,7 +27,7 @@ class BaselineTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_same_initial_state_fading_and_rsu_transition(self):
-        a, b = n.RSUEnv(self.cfg), n.P3HierarchicalEnv(self.cfg)
+        a, b = n.RSUEnv(self.cfg), n.VideoEnv(self.cfg)
         for env in (a, b):
             env.reset(17)
             env.prepare_frame()
@@ -181,7 +181,7 @@ class BaselineTests(unittest.TestCase):
                         "source_sha256": hashes, "config": asdict(self.cfg)}}
         self.assertEqual(n.verify_checkpoint_source(old, "hppo_rsu"),
                          "verified-hppo-v1-observer-migration")
-        hashes["proposed/hppo/env.py"] = "changed"
+        hashes["proposed/environment/simulator.py"] = "changed"
         with self.assertRaisesRegex(ValueError, "physical/control"):
             n.verify_checkpoint_source(old, "hppo_rsu")
 

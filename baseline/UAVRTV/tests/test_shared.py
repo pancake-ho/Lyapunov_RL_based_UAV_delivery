@@ -27,12 +27,12 @@ from baseline.UAVRTV.evaluation.preflight import run as preflight
 from baseline.UAVRTV.evaluation.sweep import sweep
 from baseline.UAVRTV.evaluation.audit import audit
 from baseline.UAVRTV.plot.learning import plot
-from baseline.UAVRTV import submit
-from baseline.UAVRTV import cli
+from baseline.UAVRTV.run import submit
+from baseline.UAVRTV.run import cli
 from baseline.NDTVS.evaluation.scenario import PairingObserver
-from hppo.env import P3HierarchicalEnv
+from proposed.environment.simulator import VideoEnv
 from baseline.NDTVS.environment.rsu import RSUEnv
-from env.p3.types import RegionAction
+from proposed.environment.types import RegionAction
 
 
 class Tests(unittest.TestCase):
@@ -40,7 +40,7 @@ class Tests(unittest.TestCase):
     def setUpClass(cls):
         torch.set_num_threads(1)
         cls.root = Path(tempfile.mkdtemp(prefix="uavrtv_test_"))
-        cls.cfg = replace(c.HPPOConfig(), num_regions=2, users_per_region=4, num_frames=2,
+        cls.cfg = replace(c.PolicyConfig(), num_regions=2, users_per_region=4, num_frames=2,
             frame_slots=3, rsu_capacity=3, uav_capacity=2, rsu_total_bandwidth_hz=3e6,
             hidden_dims=(16, 16), device="cpu", episode_offset=700)
         c.atomic(cls.root / "source.json", dict(config=asdict(cls.cfg)))

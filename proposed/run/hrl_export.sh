@@ -25,6 +25,7 @@ run_dir="$(cd -- "$1" && pwd -P)"
 shift
 
 cd -- "$project_root"
+export PYTHONPATH="$PWD/..${PYTHONPATH:+:$PYTHONPATH}"
 
 python_bin="${HPPO_EXPORT_PYTHON:-python}"
 
@@ -39,4 +40,4 @@ export OMP_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 
-exec "$python_bin" -m hppo.export_files "$run_dir" "$@"
+exec "$python_bin" -m proposed.plot.export "$run_dir" "$@"

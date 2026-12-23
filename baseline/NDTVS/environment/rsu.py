@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import numpy as np
 from baseline.NDTVS.common.paths import HERE
-from hppo.env import P3HierarchicalEnv
+from proposed.environment.simulator import VideoEnv
 
 
-class RSUEnv(P3HierarchicalEnv):
+class RSUEnv(VideoEnv):
     def frame_action_masks(self, region):
         masks = super().frame_action_masks(region)
         for mask in masks:

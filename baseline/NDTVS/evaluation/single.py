@@ -9,7 +9,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 import numpy as np
 import torch
-from baseline.NDTVS.common.config import read_config, HPPOConfig
+from baseline.NDTVS.common.config import read_config, PolicyConfig
 from baseline.NDTVS.common.io import atomic, write_rows, load_bundle, jsonable
 from baseline.NDTVS.common.runtime import require_device, Budget
 from baseline.NDTVS.models.policy import make_agents
@@ -33,7 +33,7 @@ def run_eval(args):
     else:
         saved = load_bundle(args.checkpoint)
         migration = verify_checkpoint_source(saved, args.algorithm)
-        cfg = HPPOConfig(**{k: tuple(math.inf if x is None and k == "distance_bin_edges_m" else x for x in v)
+        cfg = PolicyConfig(**{k: tuple(math.inf if x is None and k == "distance_bin_edges_m" else x for x in v)
                            if isinstance(v, list) else v for k, v in saved["spec"]["config"].items()})
         cfg = replace(cfg, device=args.device)
         agents = make_agents(cfg, args.algorithm)

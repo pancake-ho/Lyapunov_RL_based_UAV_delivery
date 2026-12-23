@@ -1,9 +1,8 @@
 """Non-learning transmission rules, using mean fading and shared resource caps."""
 import math
-from baseline.UAVRTV.common import imports
-from hppo.env import uav_link_capacity_bps
-from env.p3.radio import rsu_link_capacity_bps
-from env.p3.battery import battery_power_cap_w
+from proposed.environment.simulator import uav_link_capacity_bps
+from proposed.environment.radio import rsu_link_capacity_bps
+from proposed.environment.battery import battery_power_cap_w
 
 
 def maximum_chunks(capacity_bps, quality, queue_cap, cfg):

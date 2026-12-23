@@ -5,6 +5,7 @@ set -Eeuo pipefail
 : "${HPPO_PROJECT_ROOT:?Set proposed directory}"
 : "${HPPO_FINISHED_RUN:?Set the final run directory}"
 cd -- "$HPPO_PROJECT_ROOT"
+export PYTHONPATH="$PWD/..${PYTHONPATH:+:$PYTHONPATH}"
 task_user="${USER:-$(id -un)}"
 set +u
 source "${HPPO_CONDA_SH:-/data/$task_user/anaconda3/etc/profile.d/conda.sh}"
@@ -24,14 +25,14 @@ if p.exists() and json.loads(p.read_text())['status'] != 'COMPLETE':
 if not torch.cuda.is_available():
     raise RuntimeError('CUDA unavailable; no CPU fallback')
 PY
-python -m hppo.verify_trace "$HPPO_FINISHED_RUN"
+python -m proposed.evaluation.verify "$HPPO_FINISHED_RUN"
 eval_name="$(basename -- "$HPPO_FINISHED_RUN")_eval_job${SLURM_JOB_ID}"
 eval_root="$(dirname -- "$HPPO_FINISHED_RUN")"
-python -m hppo.evaluate --train-run "$HPPO_FINISHED_RUN" \
+python -m proposed.evaluation.evaluate --train-run "$HPPO_FINISHED_RUN" \
     --run-name "$eval_name" --output-dir "$eval_root" \
     --eval-episodes "${HPPO_EVAL_EPISODES:-5}" --episode-offset 1000000 --device cuda
-python -m hppo.verify_trace "$eval_root/$eval_name"
-python -m hppo.export_files "$HPPO_FINISHED_RUN" --out "$HPPO_FINISHED_RUN/artifacts/final" --dpi 100
-python -m hppo.explain_trace "$HPPO_FINISHED_RUN" --out "$HPPO_FINISHED_RUN/artifacts/explanation"
-python -m hppo.export_files "$eval_root/$eval_name" --out "$eval_root/$eval_name/artifacts/final" --dpi 100
+python -m proposed.evaluation.verify "$eval_root/$eval_name"
+python -m proposed.plot.export "$HPPO_FINISHED_RUN" --out "$HPPO_FINISHED_RUN/artifacts/final" --dpi 100
+python -m proposed.plot.explain "$HPPO_FINISHED_RUN" --out "$HPPO_FINISHED_RUN/artifacts/explanation"
+python -m proposed.plot.export "$eval_root/$eval_name" --out "$eval_root/$eval_name/artifacts/final" --dpi 100
 printf '[EVALUATION_COMPLETE] %s\n' "$eval_root/$eval_name"

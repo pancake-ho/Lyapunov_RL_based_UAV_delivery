@@ -1,0 +1,36 @@
+{
+  "proposed": {
+    "previous": [
+      "62f55346d954e3659dd72d963acb99e4433cf553f5c552df26aec1a056ad1290"
+    ],
+    "current": "af28b6cdc39acd2cd7fd73a7ba45e464f5010797d3c8303e9884cc8400024d12"
+  },
+  "shared": {
+    "previous": [
+      "fe4982429adc215824436c99a350c366435cad9e07eb2b95909d772c3c6aa185"
+    ],
+    "current": "36d000a149d9ca2aeef0ae1ffd1b19794aedb27e045ab3d8ce3acf2987f9c2f9"
+  },
+  "defaults": {
+    "previous": [
+      "07622021ed5123420f0b615d4e1712e0bd03e4edad9ba49a9204c0393d227b8c",
+      "8a6088095a3cd1ee9e3ea57d2efe068063192bf0b6d4d83a39aa357c0bba8821",
+      "40ec7bec30338835525ed185b27eac1c42a4a32c2ed542394228095f1804884f"
+    ],
+    "current": "36d000a149d9ca2aeef0ae1ffd1b19794aedb27e045ab3d8ce3acf2987f9c2f9"
+  },
+  "ndtvs": {
+    "previous": [
+      "89df5869b8980986fcfcfb12fac2292cd5b2f410d7a209f6030f5b5c492fa375",
+      "4462880d9c95a740bf89a5e8fcc4e1048cf410096cac6dafed9376ca79457005",
+      "0dc5467cb17f97058a9d8de4bd3edcd0e33d197890cd4c8709f08e58afc77a77"
+    ],
+    "current": "21f4849e3c17ef37508e88a43e652de2d0b28a765e8c2d6ae5eee167701a419f"
+  },
+  "uavrtv": {
+    "previous": [
+      "507c67dc360da6db27891b564c0d9cc9a85eb08611cc98a494fbd2a96ea90638"
+    ],
+    "current": "cd6d2136c8db892fd7ada6fc20fcabc2159ea64f434ddca7b475ca06f94cc376"
+  }
+}

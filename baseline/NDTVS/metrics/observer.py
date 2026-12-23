@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 from baseline.NDTVS.common.paths import HERE
-from hppo.logger import HistoryLogger
+from proposed.common.logger import HistoryLogger
 from baseline.NDTVS.rewards.qoe import QoEHistory, PSNR_DB
 
 

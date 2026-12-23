@@ -4,6 +4,7 @@ set -Eeuo pipefail
 : "${SLURM_JOB_ID:?Use sbatch via hrl_revision_submit.sh}"
 : "${HPPO_PROJECT_ROOT:?Project root was not provided}"
 cd -- "$HPPO_PROJECT_ROOT"
+export PYTHONPATH="$PWD/..${PYTHONPATH:+:$PYTHONPATH}"
 task_user="${USER:-$(id -un)}"
 mode="${HPPO_MODE:-train}"
 if [[ "$mode" != train && "$mode" != smoke ]]; then
@@ -27,7 +28,7 @@ seed="${HPPO_SEED:-2026}"
 episodes="${HPPO_EPISODES:-200}"
 frames=30
 if [[ "$mode" == smoke ]]; then
-    python -m unittest tests.test_hppo_env tests.test_hppo_revision -v
+    python -m unittest proposed.tests.test_environment proposed.tests.test_policy -v
     episodes=3; frames=3
 fi
 output_root="${HPPO_OUTPUT_DIR:-$PWD/outputs/hppo}"
@@ -49,10 +50,10 @@ trap cleanup EXIT
     while [[ ! -s "$run_dir/resolved_config.json" || ! -s "$run_dir/trace.jsonl" ]]; do
         sleep 5
     done
-    exec python -m hppo.export_files "$run_dir" --out "$run_dir/artifacts/live" --watch 300 --dpi 100
+    exec python -m proposed.plot.export "$run_dir" --out "$run_dir/artifacts/live" --watch 300 --dpi 100
 ) > "$output_root/${run_name}_export.log" 2>&1 &
 observer_pid=$!
-python -u -m hppo.train \
+python -u -m proposed.training.train \
     --mode train --device cuda --torch-num-threads 1 \
     --num-regions 10 --users-per-region 5 --hidden-dims 256,256 \
     --seed "$seed" --train-episodes "$episodes" --num-frames "$frames" \
@@ -61,16 +62,16 @@ python -u -m hppo.train \
     --mask-queue-actions true --delivery-mode all_or_nothing \
     --save-every-episodes 2 --console-log-every-slots 10 \
     --output-dir "$output_root" --run-name "$run_name"
-python -m hppo.verify_trace "$run_dir"
-python -m hppo.evaluate --train-run "$run_dir" --run-name "${run_name}_eval" \
+python -m proposed.evaluation.verify "$run_dir"
+python -m proposed.evaluation.evaluate --train-run "$run_dir" --run-name "${run_name}_eval" \
     --eval-episodes "${HPPO_EVAL_EPISODES:-5}" --episode-offset 1000000 --device cuda
-python -m hppo.verify_trace "${run_dir}_eval"
+python -m proposed.evaluation.verify "${run_dir}_eval"
 if ! wait "$observer_pid"; then
     echo "Live export failed; see ${run_name}_export.log" >&2
 fi
 observer_pid=''
 # All trace/CSV rows are retained. PNG/GIF export defaults to the final episode.
 # Use the documented --all-episodes command to render all 6,000 frame images.
-python -m hppo.export_files "$run_dir" --out "$run_dir/artifacts/final" --dpi 100
-python -m hppo.explain_trace "$run_dir" --out "$run_dir/artifacts/explanation"
+python -m proposed.plot.export "$run_dir" --out "$run_dir/artifacts/final" --dpi 100
+python -m proposed.plot.explain "$run_dir" --out "$run_dir/artifacts/explanation"
 printf '[COMPLETE] %s\n' "$run_dir"

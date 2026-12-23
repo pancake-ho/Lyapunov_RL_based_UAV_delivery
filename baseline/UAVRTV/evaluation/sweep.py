@@ -25,7 +25,7 @@ def selected(path, s):
     points = [v for v in saved["validation"] if v["trained_episodes"] == saved["next_episode"]]
     require(len(points) == 1 and points[0]["selection_score"] == saved["best"], "Incomplete best validation")
     d = saved["spec"]["common_config"]
-    cfg = c.HPPOConfig(**{k: tuple(math.inf if x is None and k == "distance_bin_edges_m" else x for x in v)
+    cfg = c.PolicyConfig(**{k: tuple(math.inf if x is None and k == "distance_bin_edges_m" else x for x in v)
                          if isinstance(v, list) else v for k, v in d.items()})
     reward = saved["spec"]["reward"]
     settings = SimpleNamespace(**vars(s))

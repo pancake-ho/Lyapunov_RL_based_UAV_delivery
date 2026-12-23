@@ -1,3 +1,0 @@
-pancake-ho/Lyapunov_RL_based_UAV_delivery
-exp/v-sweep
-32fe96e9bb6f1d28cc75fcb87c0477398a39ca45

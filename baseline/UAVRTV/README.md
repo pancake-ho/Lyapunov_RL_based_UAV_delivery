@@ -1,6 +1,5 @@
 # UAVRTV common-scenario baseline — paper SAC v2
 
-기준: `exp/v-sweep`, `32fe96e9bb6f1d28cc75fcb87c0477398a39ca45`.
 Dan Wu et al., *UAV-Assisted Real-Time Video Transmission for Vehicles:
 A Soft Actor–Critic DRL Approach*, IEEE Internet of Things Journal 11(8), 2024.
 
@@ -8,17 +7,6 @@ A Soft Actor–Critic DRL Approach*, IEEE Internet of Things Journal 11(8), 2024
 시나리오에서 비교하는 것이다. 원 논문의 SUMO mobility, 연속 trajectory,
 bandwidth optimization, PSNR/rate ladder, propulsion 모델까지 그대로 재현하는
 구현은 아니다. 공통 시나리오에 적용한 부분을 아래에 명시했다.
-Proposed와 NDTVS의 소스 및 현재 실행 중인 evaluation은 교체하지 않는다.
-
-## 적용
-
-ZIP 안의 `baseline/UAVRTV/` 파일들을 프로젝트의
-`research/Lyapunov_uav/baseline/UAVRTV/`에 덮어쓴다. 아래 명령은 모두
-`research/Lyapunov_uav/`에서 실행한다. 기존 run 폴더는 유지한다.
-
-보상/action/SAC 구조가 바뀌었으므로 기존 `shared_sac_seed2026` 모델을 resume하지
-않는다. 기본 새 출력은 `baseline/UAVRTV/runs/paper_sac_seed2026/`이다.
-새 코드에서 학습한 모델끼리만 replay/optimizer/RNG를 포함해 resume한다.
 
 ## 확정한 제어 분리
 
@@ -124,39 +112,35 @@ UAVRTV reward와 다른 산식이다. 공통 DPP cost 열도 진단값이고 SAC
 
 ## 설정과 실행 순서
 
-설정은 전부 `baseline/UAVRTV/config.py`에서 바꾼다. export/echo는 필요 없다.
+설정은 전부 `baseline/UAVRTV/config/settings.py`에서 바꾼다. export/echo는 필요 없다.
 공통 환경은 `SOURCE_CONFIG`와 `SOURCE_RUNTIME`의 기존 Proposed run에서 검증해 읽는다.
 기본 source는 `proposed/outputs/hppo/hrl_resume_job145847/`이다.
 본인 서버의 실제 경로가 다르면 `SOURCE_RUN`을 수정한다. 다른 실험 파일을 임의 대체하지 않는다.
 `episode_offset`은 새 baseline 학습에서 0으로 사용하고 evaluation은 별도 held-out ID를 사용한다.
 `PYTHON`, `PARTITION`, GPU/CPU/MEMORY/TIME_LIMIT도 기존 서버에 맞춰 확인한다.
 
-먼저 source/모델/보상 정의 확인:
+다음 명령으로 실행 설정과 모델 구조를 확인한다.
 
 ```bash
-/data/surt321/anaconda3/envs/lab/bin/python baseline/UAVRTV/main.py inspect
+python -m baseline.UAVRTV.run inspect
 ```
 
-서버에서 CPU 통합 검증을 수행할 수 있는 자원 할당 세션에서는:
+CPU 통합 테스트는 저장소 루트에서 실행한다.
 
 ```bash
-/data/surt321/anaconda3/envs/lab/bin/python -m unittest discover -s baseline/UAVRTV/tests -v
+python -m unittest discover -s baseline/UAVRTV/tests -v
 ```
 
-이 전달 환경에는 PyTorch가 없어 `test_shared.py`의 SAC update/resume/eval 통합 테스트를
-실행하지 못했다. 서버에 PyTorch가 있는데도 skipped가 출력되면 정상 검증으로 간주하지 않는다.
-서버 smoke를 먼저 수행해야 한다. 실제 장기 작업은 sbatch를 사용한다:
-
 ```bash
-python baseline/UAVRTV/submit.py --mode preflight
-python baseline/UAVRTV/submit.py --mode smoke
+python -m baseline.UAVRTV.run.submit --mode preflight
+python -m baseline.UAVRTV.run.submit --mode smoke
 ```
 
-각 작업이 정상 종료한 뒤 본 학습:
+두 작업이 완료되면 제출 명령을 확인한 뒤 학습을 시작한다.
 
 ```bash
-python baseline/UAVRTV/submit.py --mode train --dry-run
-python baseline/UAVRTV/submit.py --mode train
+python -m baseline.UAVRTV.run.submit --mode train --dry-run
+python -m baseline.UAVRTV.run.submit --mode train
 ```
 
 preflight는 low/high/random 고정 profile과 독립 trace audit으로 부호/크기를 확인한다.
@@ -195,7 +179,7 @@ replay/RNG를 포함해 복구한다. 진행 중인 episode의 일부 update는 
 그림을 따로 갱신할 때:
 
 ```bash
-/data/surt321/anaconda3/envs/lab/bin/python baseline/UAVRTV/main.py plot
+python -m baseline.UAVRTV.run plot
 ```
 
 ## 고정 모델 evaluation
@@ -203,7 +187,7 @@ replay/RNG를 포함해 복구한다. 진행 중인 episode의 일부 update는 
 학습 및 validation 종료 후:
 
 ```bash
-python baseline/UAVRTV/submit.py --mode eval
+python -m baseline.UAVRTV.run.submit --mode eval
 ```
 
 새 `best.pt`를 `EVAL_OUT/inputs/`에 freeze한 뒤 공통 SNR offsets
@@ -227,7 +211,7 @@ quality 평균에서 제외한다. service coverage와 실제 stall의 분모는
 
 | 폴더/파일 | 기능 |
 |---|---|
-| `config.py` | 공통 source, 보상, 학습, 평가, 서버 제출 설정 |
+| `config/settings.py` | 공통 source, 보상, 학습, 평가, 서버 제출 설정 |
 | `common/` | source/config/checkpoint/RNG digest, pairing 관측, reporting |
 | `environment/shared.py` | 공통 물리 환경 adapter, frame scheduling, SAC point/quality mapping |
 | `environment/transmission.py` | 외부 chunk/fixed-power/mean-channel rules |
@@ -238,7 +222,6 @@ quality 평균에서 제외한다. service coverage와 실제 stall의 분모는
 | `plot/` | 학습 reward/validation/stall/quality/coverage/자원/항별 그림 |
 | `tests/test_native.py` | PyTorch 없이 물리/보상/CSI/pairing 테스트 |
 | `tests/test_shared.py` | PyTorch SAC target/mask/resume/eval/CLI 통합 검증 |
-| `submit.py`, `job.sbatch`, `main.py` | config 기반 제출 및 실행 진입점 |
+| `run/` | config 기반 제출 및 실행 진입점 |
 
-실제로 수행한 검증과 미실행 범위는 `VALIDATION.json`에 기록했다.
 50명·300슬롯의 고정 profile audit 통과는 구현 검증이며 학습 수렴/우수성 증거가 아니다.

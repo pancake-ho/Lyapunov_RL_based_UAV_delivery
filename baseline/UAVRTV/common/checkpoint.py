@@ -6,6 +6,7 @@ import uuid
 import numpy as np
 import torch
 import baseline.NDTVS.api as c
+from proposed.common.sources import matches_layout
 from baseline.NDTVS.evaluation.checks import require, sha256
 
 HERE = Path(__file__).resolve().parents[1]
@@ -17,14 +18,16 @@ def source_hashes():
     for relative in ("metrics/service.py", "evaluation/scenario.py", "evaluation/checks.py", "evaluation/benchmark/radio.py"):
         p = c.HERE / relative
         current["baseline/NDTVS/" + relative] = sha256(p)
-    patterns = ("*.py", "common/*.py", "environment/*.py", "models/*.py", "rewards/*.py",
+    patterns = ("*.py", "run/*.py", "common/*.py", "environment/*.py", "models/*.py", "rewards/*.py",
                 "training/*.py", "evaluation/*.py", "plot/*.py")
     for pattern in patterns:
         for p in sorted(HERE.glob(pattern)):
-            if p == HERE / "config.py":
-                continue
             current["baseline/UAVRTV/" + str(p.relative_to(HERE))] = sha256(p)
     return current
+
+
+def compatible(saved, current):
+    return saved == current or matches_layout("uavrtv", saved, current)
 
 
 def atomic_checkpoint(path, payload):
@@ -50,7 +53,7 @@ def read(path, sources=True):
     b = torch.load(Path(path), map_location="cpu", weights_only=False)
     require(b.get("format") == FORMAT, "Old UAVRTV checkpoint: action/reward/SAC changed; train in a new OUT")
     if sources:
-        require(b["source_sha256"] == source_hashes(), "UAVRTV/shared source changed; do not bypass verification")
+        require(compatible(b["source_sha256"], source_hashes()), "UAVRTV/shared source changed")
     return b
 
 

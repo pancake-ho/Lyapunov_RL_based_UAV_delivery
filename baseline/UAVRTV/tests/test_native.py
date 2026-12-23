@@ -9,17 +9,16 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 import numpy as np
-from baseline.UAVRTV.common import imports
-from config_hppo import HPPOConfig
+from proposed.config.policy import PolicyConfig
 from baseline.UAVRTV.common.settings import load, validate
 from baseline.UAVRTV.common.scenario import PairingObserver
 from baseline.UAVRTV.environment.shared import SharedUAVRTVEnv
 from baseline.UAVRTV.rewards.paper import components, delay_seconds
 from baseline.UAVRTV.training.rollout import run_episode
 from baseline.UAVRTV.evaluation.audit import audit
-from baseline.UAVRTV import submit
-from hppo.env import P3HierarchicalEnv
-from env.p3.types import RegionAction
+from baseline.UAVRTV.run import submit
+from proposed.environment.simulator import VideoEnv
+from proposed.environment.types import RegionAction
 
 
 class NativeTests(unittest.TestCase):
@@ -29,7 +28,7 @@ class NativeTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.s = load()
         self.s.DEVICE = "cpu"
-        self.cfg = replace(HPPOConfig(), device="cpu", num_regions=2, users_per_region=5,
+        self.cfg = replace(PolicyConfig(), device="cpu", num_regions=2, users_per_region=5,
                            num_frames=2, frame_slots=3, rsu_capacity=3, uav_capacity=2)
 
     def test_literal_signed_delay_whole_batch_and_propulsion(self):
@@ -128,7 +127,7 @@ class NativeTests(unittest.TestCase):
             return ast.dump(next(n for n in ast.parse(path.read_text()).body
                                  if isinstance(n, ast.ClassDef) and n.name == "PairingObserver"))
         self.assertEqual(observer(nd), observer(ours))
-        ObservedShared = type("ObservedShared", (PairingObserver, P3HierarchicalEnv), {})
+        ObservedShared = type("ObservedShared", (PairingObserver, VideoEnv), {})
         common = ObservedShared(self.cfg)
         common.reset(47)
         for _ in range(self.cfg.num_frames):

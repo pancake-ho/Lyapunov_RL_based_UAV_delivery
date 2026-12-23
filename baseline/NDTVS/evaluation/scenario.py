@@ -10,8 +10,8 @@ from baseline.NDTVS.evaluation.checks import OFFSETS, require
 
 
 def radio_sanity(cfg):
-    from env.p3.radio import capacity_bps, rsu_link_capacity_bps
-    from hppo.env import uav_link_capacity_bps
+    from proposed.environment.radio import capacity_bps, rsu_link_capacity_bps
+    from proposed.environment.simulator import uav_link_capacity_bps
     rows = []
     for delta in OFFSETS:
         noise = cfg.noise_psd_w_hz * 10.0 ** (-delta / 10.0)

@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 from baseline.NDTVS.common.paths import HERE, PROPOSED
-from config_hppo import HPPOConfig
+from proposed.config.policy import PolicyConfig
 from baseline.NDTVS.rewards.qoe import REWARD_VERSION
 VERSION = REWARD_VERSION
 BASE_COMMIT = "40f0ba62526b19eb744579dc74389f84392cca3f"
@@ -21,7 +21,7 @@ def read_config(path):
                 "mask_queue_actions", "delivery_mode"}
     if not required <= d.keys():
         raise ValueError("Use a complete current proposed resolved_config.json")
-    cfg = HPPOConfig(**d)
+    cfg = PolicyConfig(**d)
     if not (cfg.mask_queue_actions and cfg.enforce_queue_admissibility
             and cfg.delivery_mode == "all_or_nothing"):
         raise ValueError("This adaptation requires current queue-masked, atomic delivery")

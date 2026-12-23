@@ -3,13 +3,14 @@ from __future__ import annotations
 
 from dataclasses import asdict, replace
 import numpy as np
+from proposed.environment.dynamics import max_queue_admissible_chunks
 import torch
 from baseline.NDTVS.common.config import VERSION
-from baseline.NDTVS.environment.rsu import RSUEnv, NoUAVCompletion, P3HierarchicalEnv
+from baseline.NDTVS.environment.rsu import RSUEnv, NoUAVCompletion, VideoEnv
 from baseline.NDTVS.metrics.observer import QoELogger
 from baseline.NDTVS.common.io import atomic
 from baseline.NDTVS.rewards.qoe import reward_spec
-from hppo import train as hrl
+from proposed.training import train as hrl
 
 
 def ndt_observation(env, m, log, boundary):
@@ -33,7 +34,7 @@ def ndt_observation(env, m, log, boundary):
         pointer[list(env.region_users[m])] = True
     masks = [pointer.copy() for _ in range(c.rsu_capacity)]
     for u in range(env.N):
-        cap = env.guard.max_queue_admissible_chunks(c.large_queue_level - float(s.queue[u]))
+        cap = max_queue_admissible_chunks(c, c.large_queue_level - float(s.queue[u]))
         valid = np.zeros(1 + c.max_chunks_per_slot * env.K, dtype=bool)
         valid[0] = True
         if u in env.region_users[m]:
@@ -101,15 +102,13 @@ def episode(cfg, algorithm, agents, number, dual, training, root, trace):
     log = QoELogger(lc, root)
     log.event("baseline_start", {"version": VERSION, "algorithm": algorithm, "episode": number,
                                  "qoe_definition": reward_spec()})
-    env = P3HierarchicalEnv(cfg) if algorithm == "proposed" else RSUEnv(cfg)
-    original = hrl.FastPolicyCompletion
+    env = VideoEnv(cfg) if algorithm == "proposed" else RSUEnv(cfg)
     try:
         if algorithm == "ndtvs":
             result = ndt_episode(env, agents[0], log, number, training, not training)
         else:
-            if algorithm == "hppo_rsu":
-                hrl.FastPolicyCompletion = NoUAVCompletion
-            result = hrl.run_episode(env, *agents, cfg, log, number, dual, training, not training)
+            options = {"completion_factory": NoUAVCompletion} if algorithm == "hppo_rsu" else {}
+            result = hrl.run_episode(env, *agents, cfg, log, number, dual, training, not training, **options)
         result["legacy_average_quality_utility"] = result["average_quality_utility"]
         result.update(log.measures())
         result["stall_user_slot_ratio"] = result["stall_ratio"]
@@ -119,5 +118,4 @@ def episode(cfg, algorithm, agents, number, dual, training, root, trace):
         log.event("baseline_end", {"status": "complete"})
         return result
     finally:
-        hrl.FastPolicyCompletion = original
         log.close()

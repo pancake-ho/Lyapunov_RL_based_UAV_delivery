@@ -4,7 +4,7 @@ import math
 from dataclasses import asdict, replace
 from pathlib import Path
 
-DEFAULT = Path(__file__).resolve().parents[1] / "config.py"
+DEFAULT = Path(__file__).resolve().parents[1] / "config/settings.py"
 
 
 def require(ok, message):

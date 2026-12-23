@@ -31,7 +31,7 @@ def load_policies(args, c):
         verification = c.verify_checkpoint_source(saved, name)
         verify_best(saved)
         d = saved["spec"]["config"]
-        cfg = c.HPPOConfig(**{k: tuple(math.inf if x is None and k == "distance_bin_edges_m"
+        cfg = c.PolicyConfig(**{k: tuple(math.inf if x is None and k == "distance_bin_edges_m"
                                     else x for x in v) if isinstance(v, list) else v
                              for k, v in d.items()})
         configs[name] = cfg

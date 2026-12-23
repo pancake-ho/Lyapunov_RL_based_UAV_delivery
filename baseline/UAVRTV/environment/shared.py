@@ -1,10 +1,10 @@
 """Decision adapter only. Every physical transition uses the unchanged shared P3 code."""
 import math
 import numpy as np
-from baseline.UAVRTV.common import imports
-from hppo.env import P3HierarchicalEnv
-from env.p3.types import RegionAction
-from env.p3.battery import battery_power_cap_w
+from proposed.environment.dynamics import max_queue_admissible_chunks
+from proposed.environment.simulator import VideoEnv
+from proposed.environment.types import RegionAction
+from proposed.environment.battery import battery_power_cap_w
 from baseline.UAVRTV.common.scenario import PairingObserver
 from baseline.UAVRTV.environment.transmission import rsu_request, uav_request
 
@@ -13,7 +13,7 @@ def token(value, count):
     return min(count - 1, max(0, int(math.floor((float(value) + 1) * .5 * count))))
 
 
-class SharedUAVRTVEnv(PairingObserver, P3HierarchicalEnv):
+class SharedUAVRTVEnv(PairingObserver, VideoEnv):
     def __init__(self, cfg):
         super().__init__(cfg)
         self.obs_dim = 9 + 12 * self.N
@@ -44,7 +44,7 @@ class SharedUAVRTVEnv(PairingObserver, P3HierarchicalEnv):
         mask[0] = float(boundary and len(feasible) > 1)
         for u in self.region_users[m]:
             q = float(state.queue[u])
-            cap = self.guard.max_queue_admissible_chunks(c.large_queue_level - q)
+            cap = max_queue_admissible_chunks(c, c.large_queue_level - q)
             users[u] = [1., float(u in rsu), float(u in candidates),
                 q / c.large_queue_level, (c.large_queue_level - q) / c.large_queue_level,
                 (state.user_x[u] - c.rsu_x(m)) / c.region_length_m,
@@ -87,10 +87,10 @@ class SharedUAVRTVEnv(PairingObserver, P3HierarchicalEnv):
         raw = np.zeros(3 * self.N, dtype=np.int64)
         action = self.region_actions[m]
         for u in action.rsu_users:
-            cap = self.guard.max_queue_admissible_chunks(c.large_queue_level - float(self.state.queue[u]))
+            cap = max_queue_admissible_chunks(c, c.large_queue_level - float(self.state.queue[u]))
             raw[u], raw[self.N + u] = rsu_request(c, abs(c.rsu_x(m) - self.state.user_x[u]), cap)
         for u in action.uav_users:
-            cap = self.guard.max_queue_admissible_chunks(c.large_queue_level - float(self.state.queue[u]))
+            cap = max_queue_admissible_chunks(c, c.large_queue_level - float(self.state.queue[u]))
             quality = token(a[1 + u], self.K)
             raw[u], raw[self.N + u], raw[2 * self.N + u] = uav_request(
                 c, abs(self.state.uav_x[m] - self.state.user_x[u]), quality, cap,

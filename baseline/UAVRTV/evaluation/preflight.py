@@ -9,14 +9,14 @@ from baseline.UAVRTV.evaluation.audit import audit
 
 
 def run(s, cfg, spec):
-    from baseline.UAVRTV.common.checkpoint import source_hashes
+    from baseline.UAVRTV.common.checkpoint import source_hashes, compatible
     sources = source_hashes()
     root = Path(s.OUT) / "preflight"
     report_path = root / "report.json"
     if report_path.exists():
         import json
         saved = json.loads(report_path.read_text())
-        if saved["spec"] != spec or saved.get("source_sha256") != sources:
+        if saved["spec"] != spec or not compatible(saved.get("source_sha256"), sources):
             raise ValueError("Existing preflight differs; select a new OUT")
         print("PREFLIGHT cached: " + str(report_path), flush=True)
         return saved

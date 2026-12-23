@@ -3,11 +3,11 @@ import json
 import math
 from pathlib import Path
 import numpy as np
-from baseline.UAVRTV.common import imports, io
-from hppo.verify_trace import _verify_physics, load_config
-from hppo.env import uav_link_capacity_bps
-from env.p3.radio import rsu_link_capacity_bps
-from env.p3.battery import battery_power_cap_w
+from baseline.UAVRTV.common import io
+from proposed.evaluation.verify import _verify_physics, load_config
+from proposed.environment.simulator import uav_link_capacity_bps
+from proposed.environment.radio import rsu_link_capacity_bps
+from proposed.environment.battery import battery_power_cap_w
 from baseline.NDTVS.rewards.qoe import PSNR_DB
 
 

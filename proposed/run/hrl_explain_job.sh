@@ -5,6 +5,7 @@ project_root="$1"
 run_dir="$2"
 shift 2
 cd -- "$project_root"
+export PYTHONPATH="$PWD/..${PYTHONPATH:+:$PYTHONPATH}"
 task_user="${USER:-$(id -un)}"
 set +u
 source "${HPPO_CONDA_SH:-/data/$task_user/anaconda3/etc/profile.d/conda.sh}"
