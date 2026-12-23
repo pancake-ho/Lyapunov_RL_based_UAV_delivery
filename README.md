@@ -28,19 +28,3 @@ filenames and hashes, evaluation settings, and source CSVs together. The paths
 in the checked-in comparison and UAVRTV settings are local defaults. The exact
 run and checkpoint for each submitted figure still need to be matched to the
 original evaluation outputs.
-
-## Audit training logs
-
-Run the tools from the repository root:
-
-```bash
-python -m analysis.collect --root . --source-run RUN_NAME --job-id JOB_ID --out followup.zip
-python -m analysis.audit training_evidence.zip --out training_audit
-```
-
-`analysis.collect` writes a follow-up ZIP with `followup_inventory.json` and
-metadata from a Proposed run and its resume descendants. `analysis.audit` reads
-the archived cross-method evidence bundle with `evidence_manifest.json` and
-writes CSV, JSON, and training curves. The legacy scripts
-`collect_training_followup.py` and `analyze_training_evidence.py` accept their
-original arguments.
