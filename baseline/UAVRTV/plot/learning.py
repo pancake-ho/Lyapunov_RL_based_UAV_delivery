@@ -43,9 +43,9 @@ def plot(s):
     import json
     cfg = json.loads((root / "resolved_config.json").read_text())["config"]
     slots = cfg["num_frames"] * cfg["frame_slots"] * cfg["num_regions"]
-    for key in ("quality_gain", "switch_penalty", "rebuffer_penalty", "energy_penalty", "hiring_penalty"):
+    for key in ("quality_gain", "switch_penalty", "delay_penalty", "energy_penalty", "hiring_penalty"):
         axes[1, 1].plot(episodes, series(key + "_total") / slots, label=key)
-    axes[1, 1].set_ylabel("Reward terms / region-slot")
+    axes[1, 1].set_ylabel("Signed reward terms / region-slot")
     for ax in axes.ravel():
         ax.set_xlabel("Completed training episodes")
         ax.grid(alpha=.25)

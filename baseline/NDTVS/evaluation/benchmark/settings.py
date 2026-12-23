@@ -4,7 +4,7 @@ from pathlib import Path
 import math
 
 
-DEFAULT_CONFIG = Path(__file__).with_name("config.py")
+DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config/benchmark.py"
 
 
 def load(path=DEFAULT_CONFIG):
@@ -55,7 +55,7 @@ def validate(s, require_snr=True):
     if require_snr:
         require(
             s.SNR_MODE is not None,
-            "Choose SNR_MODE in evaluation/benchmark/config.py; "
+            "Choose SNR_MODE in config/benchmark.py; "
             "transmit and received SNR are different.",
         )
 

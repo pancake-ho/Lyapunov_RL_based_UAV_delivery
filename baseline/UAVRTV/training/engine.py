@@ -76,9 +76,9 @@ def train(s, cfg):
             note="UAVRTV shared-environment adaptation; old SAC checkpoints are incompatible"))
         c.atomic(root / "model_size.json", dict(networks=agent.sizes(),
             policy_parameters=agent.sizes()["actor"],
-            online_parameters=sum(agent.sizes()[k] for k in ("actor", "q1", "q2")),
+            online_parameters=sum(agent.sizes()[k] for k in ("actor", "q", "v")),
             all_parameters=sum(agent.sizes().values()),
-            note="Target critics are counted separately from online actor/critics."))
+            note="Target V is counted separately from online actor, Q and V."))
 
     stop, started, longest, completed_here = [], time.monotonic(), 0., 0
     def request_stop(signum, frame):

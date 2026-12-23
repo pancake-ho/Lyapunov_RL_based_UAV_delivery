@@ -1,4 +1,4 @@
-"""Commands backed by config.py: inspect, smoke, sweep, plot, visuals, all."""
+"""Commands backed by config/benchmark.py: inspect, smoke, sweep, plot, visuals, all."""
 import sys
 from pathlib import Path
 if __package__ in (None, ""):
@@ -16,7 +16,7 @@ def inspect(s):
     from baseline.NDTVS.evaluation.benchmark.radio import sanity
     missing = [str(item[k]) for item in s.MODELS for k in PATH_KEYS if k in item and not Path(item[k]).is_file()]
     config_path = next((Path(m["config"]) for m in s.MODELS if "config" in m and Path(m["config"]).is_file()),
-                       s.PROJECT_ROOT/"baseline/NDTVS/configs/ndtvs_V50_seed2026.json")
+                       s.PROJECT_ROOT/"baseline/NDTVS/config/ndtvs_V50_seed2026.json")
     print(json.dumps(dict(snr_mode=s.SNR_MODE,cost_mode=s.COST_MODE,
         scenario_seeds=s.SEEDS,episodes_per_seed=s.EPISODES_PER_SEED,models=[m["name"] for m in s.MODELS],missing_files=missing),indent=2))
     if config_path.is_file():

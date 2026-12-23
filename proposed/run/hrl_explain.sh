@@ -15,6 +15,7 @@ project_root="$(cd -- "$script_dir/.." && pwd -P)"
 run_dir="$(cd -- "$1" && pwd -P)"
 shift
 cd -- "$project_root"
+export PYTHONPATH="$PWD/..${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONUNBUFFERED=1
 export PYTHONDONTWRITEBYTECODE=1
-exec "${HPPO_EXPLAIN_PYTHON:-python}" hppo/explain_trace.py "$run_dir" "$@"
+exec "${HPPO_EXPLAIN_PYTHON:-python}" -m proposed.plot.explain "$run_dir" "$@"

@@ -10,7 +10,10 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from unittest.mock import patch
 import numpy as np
-import torch
+try:
+    import torch
+except ModuleNotFoundError as exc:
+    raise unittest.SkipTest("PyTorch integration requires the existing lab environment") from exc
 
 import baseline.NDTVS.api as c
 from baseline.UAVRTV.common.settings import load, common_config, experiment_spec
@@ -24,12 +27,12 @@ from baseline.UAVRTV.evaluation.preflight import run as preflight
 from baseline.UAVRTV.evaluation.sweep import sweep
 from baseline.UAVRTV.evaluation.audit import audit
 from baseline.UAVRTV.plot.learning import plot
-from baseline.UAVRTV import submit
-from baseline.UAVRTV import cli
+from baseline.UAVRTV.run import submit
+from baseline.UAVRTV.run import cli
 from baseline.NDTVS.evaluation.scenario import PairingObserver
-from hppo.env import P3HierarchicalEnv
+from proposed.environment.simulator import VideoEnv
 from baseline.NDTVS.environment.rsu import RSUEnv
-from env.p3.types import RegionAction
+from proposed.environment.types import RegionAction
 
 
 class Tests(unittest.TestCase):
@@ -37,7 +40,7 @@ class Tests(unittest.TestCase):
     def setUpClass(cls):
         torch.set_num_threads(1)
         cls.root = Path(tempfile.mkdtemp(prefix="uavrtv_test_"))
-        cls.cfg = replace(c.HPPOConfig(), num_regions=2, users_per_region=4, num_frames=2,
+        cls.cfg = replace(c.PolicyConfig(), num_regions=2, users_per_region=4, num_frames=2,
             frame_slots=3, rsu_capacity=3, uav_capacity=2, rsu_total_bandwidth_hz=3e6,
             hidden_dims=(16, 16), device="cpu", episode_offset=700)
         c.atomic(cls.root / "source.json", dict(config=asdict(cls.cfg)))
@@ -58,16 +61,18 @@ class Tests(unittest.TestCase):
     def test_reward_units_and_delivery(self):
         s = self.settings("reward")
         cfg, _ = common_config(s)
-        users = [dict(user=0, q_before=.5, delivered=3, req_quality=3, last_quality_before=0),
-                 dict(user=1, q_before=0., delivered=0, req_quality=3, last_quality_before=2)]
+        users = [dict(user=0, q_before=.5, delivered=3, req_chunks=3, req_quality=3,
+                      last_quality_before=0, capacity_bps=24e6),
+                 dict(user=1, q_before=0., delivered=0, req_chunks=1, req_quality=3,
+                      last_quality_before=2, capacity_bps=2e6)]
         r = components(dict(users=users, hover_energy_j=597., communication_energy_j=3.), cfg, s,
                        dict(relocation_energy_j=10000., hiring_cost_weighted=5.))
         self.assertEqual(r["quality_gain"], 1.)
         self.assertEqual(r["switch_penalty"], 3.5)
-        self.assertEqual(r["rebuffer_penalty"], 15.)
-        self.assertEqual(r["energy_penalty"], 106.)
+        self.assertEqual(r["delay_penalty"], -5.)
+        self.assertEqual(r["energy_penalty"], 105.97)
         self.assertEqual(r["hiring_penalty"], 5.)
-        self.assertEqual(r["raw_reward"], -128.5)
+        self.assertAlmostEqual(r["raw_reward"], -108.47)
         users[0]["delivered"] = 0
         r = components(dict(users=users, hover_energy_j=0., communication_energy_j=0.), cfg, s)
         self.assertEqual(r["quality_gain"], 0.)
@@ -115,14 +120,14 @@ class Tests(unittest.TestCase):
             rsu.begin_frame(raw, completed)
             for _ in range(cfg.frame_slots):
                 rsu.step_slot({m: np.zeros(3 * cfg.num_users, np.int64) for m in rsu.regions})
-        for profile in ("nohire", "hired_max"):
+        for profile in ("quality_low", "quality_high"):
             directory = self.root / ("pair_" + profile)
             row = run_episode(cfg, s, None, 47, directory, trace=True, profile=profile, rng=np.random.default_rng(9))
             self.assertEqual(row["scenario_sha256"], rsu.episode_summary()["scenario_sha256"])
             self.assertTrue(audit(directory)["valid"])
             self.assertEqual(row["hiring_penalty_total"], row["hiring_cost_total"])
-            self.assertAlmostEqual(row["energy_penalty_total"], s.VARSIGMA * row["energy_consumed_j"])
-            self.assertEqual(row["hired_uav_frames"], 0 if profile == "nohire" else cfg.num_regions * cfg.num_frames)
+            self.assertAlmostEqual(row["energy_penalty_total"], s.VARSIGMA * row["propulsion_energy_j"])
+            self.assertEqual(row["hired_uav_frames"], cfg.num_regions * cfg.num_frames)
         depleted = replace(cfg, initial_battery_j=cfg.reserve_battery_j + cfg.frame_slots * cfg.hover_energy_per_slot_j - 1.)
         env = SharedUAVRTVEnv(depleted)
         env.reset(0)
@@ -131,7 +136,7 @@ class Tests(unittest.TestCase):
         self.assertTrue(all(rg["executed_hire"] == 0 for rg in info["regions"].values()))
         constrained = replace(cfg, initial_battery_j=cfg.reserve_battery_j + cfg.frame_slots * cfg.hover_energy_per_slot_j + 3.)
         row = run_episode(constrained, s, None, 47, self.root / "constrained", trace=True,
-                          profile="hired_max", rng=np.random.default_rng(1))
+                          profile="quality_high", rng=np.random.default_rng(1))
         self.assertTrue(audit(self.root / "constrained")["valid"])
         self.assertEqual(row["hired_uav_frames"], cfg.num_regions)
         self.assertEqual(row["reserve_violations"], 0)
@@ -152,7 +157,34 @@ class Tests(unittest.TestCase):
         env.start_from_sac({m: np.full(env.act_dim, -1., np.float32) for m in env.regions})
         for m in env.regions:
             _, mask = env.observation(m, False)
-            self.assertEqual(float(mask.sum()), 0.)
+            self.assertEqual(mask[0], 0.)
+            self.assertLessEqual(float(mask.sum()), cfg.uav_capacity)
+            self.assertEqual(env.region_actions[m].hired, 1)
+
+    def test_paper_value_target_terminal_and_fixed_temperature(self):
+        s = self.settings("paper_sac")
+        agent = SACAgent(3, 2, s)
+        self.assertEqual(set(agent.networks()), {"actor", "q", "v", "v_target"})
+        with torch.no_grad():
+            for net in agent.networks().values():
+                for parameter in net.parameters():
+                    parameter.zero_()
+            agent.v_target[-1].bias.fill_(5.)
+        before = [parameter.detach().clone() for parameter in agent.v_target.parameters()]
+        batch = dict(obs=torch.zeros(2, 3), act=torch.zeros(2, 2), rew=torch.ones(2, 1),
+            next_obs=torch.ones(2, 3), done=torch.tensor([[0.], [1.]]),
+            mask=torch.tensor([[1., 0.], [0., 0.]]), next_mask=torch.zeros(2, 2))
+        result = agent.update(batch)
+        # Q target must be [1+gamma*5, 1] despite next_mask being all zero.
+        expected = .5 * ((1 + s.GAMMA * 5) ** 2 + 1) / 2
+        self.assertAlmostEqual(result["critic_loss"], expected, places=4)
+        self.assertEqual(result["alpha"], s.ALPHA)
+        self.assertEqual(agent.updates, 1)
+        for old, current, target in zip(before, agent.v.parameters(), agent.v_target.parameters()):
+            torch.testing.assert_close(target, old * (1 - s.TAU) + current.detach() * s.TAU)
+        restored = SACAgent(3, 2, s)
+        restored.restore(agent.state(training=True), training=True)
+        self.assertEqual(policy_digest(restored), policy_digest(agent))
 
     def test_exact_learning_resume_validation_recovery_eval(self):
         uninterrupted = self.settings("uninterrupted")

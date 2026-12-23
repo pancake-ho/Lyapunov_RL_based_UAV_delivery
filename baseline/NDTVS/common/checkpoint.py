@@ -5,25 +5,25 @@ import hashlib
 from copy import deepcopy
 import json
 from pathlib import Path
-from baseline.NDTVS.common.config import HPPOConfig, VERSION
-from baseline.NDTVS.common.paths import HERE, PROPOSED
+from baseline.NDTVS.common.config import PolicyConfig, VERSION
+from baseline.NDTVS.common.paths import HERE
 from baseline.NDTVS.rewards.qoe import reward_spec
-from hppo.logger import jsonable
+from proposed.common.logger import jsonable
+from proposed.common.sources import matches_layout, source_hashes as proposed_hashes
 LEGACY_ADAPTER_SHA256 = "e89913ead8344a29b6b7f559f73f99ce63acfa8240e2a1f7d0a04e53b1fd62d9"
 REVIEWED_CONFIG_DEFAULT_HASHES = {'proposed/config_p3.py': ['140319f04ef5a98ffa47554e5f9191b6fbdc130a24b7b397318b22a2bf58c87a', '3330aa352060a8d0df49ffe79a78345d745b476e519376ce3d72cc549238f4c6'], 'proposed/config_hppo.py': ['c519fa627706dbd387a7d26efa3e70f3c09f78df4bd310aa5bd1f12108820511', 'a0c6577998a1505ce9b0bf852f82d28309bbd342f878a46e0a39924ed4570f96']}
 
 
-CORE_SOURCE_FILES = ('__init__.py', '__main__.py', 'api.py', 'cli.py', 'ndtvs_common.py', 'common/__init__.py', 'common/paths.py', 'common/config.py', 'common/io.py', 'common/runtime.py', 'common/checkpoint.py', 'environment/__init__.py', 'environment/rsu.py', 'models/__init__.py', 'models/policy.py', 'rewards/__init__.py', 'rewards/qoe.py', 'metrics/__init__.py', 'metrics/observer.py', 'training/__init__.py', 'training/rollout.py', 'training/train.py', 'evaluation/__init__.py', 'evaluation/single.py')
-EVALUATOR_SOURCE_FILES = ('snr_sweep_eval.py', 'ndtvs_analysis.py', 'evaluation/__init__.py', 'evaluation/__main__.py', 'evaluation/cli.py', 'evaluation/sweep.py', 'evaluation/checks.py', 'evaluation/policies.py', 'evaluation/scenario.py', 'analysis/__init__.py', 'analysis/__main__.py', 'analysis/cli.py', 'analysis/audit.py', 'analysis/compare.py', 'plot/__init__.py', 'plot/learning_diagnostics.py')
+CORE_SOURCE_FILES = ('__init__.py', '__main__.py', 'api.py', 'run/cli.py', 'run/__main__.py', 'ndtvs_common.py', 'common/__init__.py', 'common/paths.py', 'common/config.py', 'common/io.py', 'common/runtime.py', 'common/checkpoint.py', 'environment/__init__.py', 'environment/rsu.py', 'models/__init__.py', 'models/policy.py', 'rewards/__init__.py', 'rewards/qoe.py', 'metrics/__init__.py', 'metrics/observer.py', 'training/__init__.py', 'training/rollout.py', 'training/train.py', 'evaluation/__init__.py', 'evaluation/single.py')
+EVALUATOR_SOURCE_FILES = ('evaluation/__init__.py', 'evaluation/__main__.py', 'evaluation/cli.py', 'evaluation/sweep.py', 'evaluation/checks.py', 'evaluation/policies.py', 'evaluation/scenario.py', 'analysis/__init__.py', 'analysis/__main__.py', 'analysis/cli.py', 'analysis/audit.py', 'analysis/compare.py', 'plot/__init__.py', 'plot/learning_diagnostics.py')
 COMPAT_FILE = "common/source_compat.json"
 
 
 def source_hashes():
-    files = [HERE / name for name in (*CORE_SOURCE_FILES, COMPAT_FILE)]
-    for pattern in ("config*.py", "hppo/*.py", "env/p3/*.py", "agent/P3/*.py"):
-        files.extend(sorted(PROPOSED.glob(pattern)))
-    return {str(p.relative_to(HERE.parents[1])): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in files}
+    hashes = {f"baseline/NDTVS/{name}": hashlib.sha256((HERE / name).read_bytes()).hexdigest()
+              for name in (*CORE_SOURCE_FILES, COMPAT_FILE)}
+    hashes.update({"proposed/" + key: value for key, value in proposed_hashes().items()})
+    return hashes
 
 
 def _parts(mapping):
@@ -46,6 +46,8 @@ def _verified_modular_sources(current):
 def _matches_previous_v2(expected, current):
     old_local, old_shared = _parts(expected)
     new_local, new_shared = _parts(current)
+    if matches_layout("ndtvs", expected, current):
+        return True
     if old_shared != new_shared:
         return False
     registry = _verified_modular_sources(current)
@@ -55,8 +57,12 @@ def _matches_previous_v2(expected, current):
 def verify_shared_sources(expected, current, config):
     if expected == current:
         return "exact"
-    if set(config) != set(HPPOConfig.__dataclass_fields__):
+    if matches_layout("shared", expected, current):
+        return "verified-module-refactor"
+    if set(config) != set(PolicyConfig.__dataclass_fields__):
         raise ValueError("Legacy default migration requires a complete explicit config")
+    if matches_layout("defaults", expected, current):
+        return "reviewed-explicit-config-default-migration"
     if set(expected) != set(current):
         raise ValueError("Physical/control source file sets differ")
     for key in expected:
@@ -169,7 +175,7 @@ def paired_resume_header(previous, current):
         registry = _verified_modular_sources(new_selection["source_sha256"])
         actual = {name: hashlib.sha256((HERE / name).read_bytes()).hexdigest()
                   for name in registry["modular_evaluators"]}
-        if (result["evaluators"] not in (registry["previous_evaluators"], registry["previous_flat_evaluators"])
+        if (result["evaluators"] not in (registry["previous_evaluators"], registry["previous_flat_evaluators"], registry["prior_evaluators"])
                 or current["evaluators"] != registry["modular_evaluators"]
                 or actual != registry["modular_evaluators"]):
             return result

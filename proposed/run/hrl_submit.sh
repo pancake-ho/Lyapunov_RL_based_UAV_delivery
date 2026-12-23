@@ -11,8 +11,8 @@ fi
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 project_root="$(cd -- "$script_dir/.." && pwd -P)"
 task_user="${USER:-$(id -un)}"
-for rel in config_hppo.py hppo/train.py hppo/completion.py hppo/evaluate.py \
-           tests/test_hppo_env.py tests/claude_physics_fixture.json run/hrl_gpu_job.sh; do
+for rel in config/policy.py training/train.py models/completion.py evaluation/evaluate.py \
+           tests/test_environment.py tests/physics.json run/hrl_gpu_job.sh; do
     if [[ ! -f "$project_root/$rel" ]]; then
         echo "Required file missing: $project_root/$rel" >&2
         exit 2

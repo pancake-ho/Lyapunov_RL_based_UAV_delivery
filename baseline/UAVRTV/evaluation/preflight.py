@@ -9,19 +9,19 @@ from baseline.UAVRTV.evaluation.audit import audit
 
 
 def run(s, cfg, spec):
-    from baseline.UAVRTV.common.checkpoint import source_hashes
+    from baseline.UAVRTV.common.checkpoint import source_hashes, compatible
     sources = source_hashes()
     root = Path(s.OUT) / "preflight"
     report_path = root / "report.json"
     if report_path.exists():
         import json
         saved = json.loads(report_path.read_text())
-        if saved["spec"] != spec or saved.get("source_sha256") != sources:
+        if saved["spec"] != spec or not compatible(saved.get("source_sha256"), sources):
             raise ValueError("Existing preflight differs; select a new OUT")
         print("PREFLIGHT cached: " + str(report_path), flush=True)
         return saved
     report = dict(spec=spec, source_sha256=sources, profiles=[], diagnostics_only=True, coefficient_changes=False)
-    for index, profile in enumerate(("nohire", "hired_max", "random")):
+    for index, profile in enumerate(("quality_low", "quality_high", "random")):
         values = {key: [] for key in COMPONENTS}
         audits = []
         for episode in range(s.PREFLIGHT_EPISODES):
@@ -36,11 +36,13 @@ def run(s, cfg, spec):
         stats = {}
         for key, sequence in values.items():
             a = np.asarray(sequence)
-            positive = a[a > 0]
-            stats[key] = dict(mean=float(a.mean()), p95=float(np.quantile(a, .95)),
-                nonzero_p95=float(np.quantile(positive, .95)) if len(positive) else 0., maximum=float(a.max()))
+            nonzero = np.abs(a[a != 0])
+            stats[key] = dict(mean=float(a.mean()), mean_absolute=float(np.abs(a).mean()),
+                p05=float(np.quantile(a, .05)), p95=float(np.quantile(a, .95)),
+                nonzero_p95=float(np.quantile(nonzero, .95)) if len(nonzero) else 0.,
+                minimum=float(a.min()), maximum=float(a.max()), negative_fraction=float(np.mean(a < 0)))
         quality = max(stats["quality_gain"]["mean"], 1e-12)
-        flags = [key for key in COMPONENTS[1:] if stats[key]["mean"] > s.DOMINANCE_RATIO * quality]
+        flags = [key for key in COMPONENTS[1:] if stats[key]["mean_absolute"] > s.DOMINANCE_RATIO * quality]
         burst = [key for key in COMPONENTS[1:] if stats[key]["nonzero_p95"] >
                  s.DOMINANCE_RATIO * max(stats["quality_gain"]["nonzero_p95"], 1e-12)]
         report["profiles"].append(dict(profile=profile, components=stats,
@@ -50,7 +52,8 @@ def run(s, cfg, spec):
     report["analytic"] = dict(hover_penalty_per_hired_slot=s.VARSIGMA * cfg.hover_energy_per_slot_j,
         nonzero_relocation_penalty=s.VARSIGMA * cfg.relocation_energy_j,
         hiring_penalty_per_hired_frame=cfg.lambda_h * cfg.hiring_cost_per_frame,
-        full_stall_penalty_per_user_slot=s.PHI * cfg.slot_duration_s,
+        delay_sign="D = delta - total download time; negative D adds to reward by literal Eq.13",
+        codec_time_s=s.ENCODING_TIME_S + s.DECODING_TIME_S,
         max_quality_gain_per_successful_user_slot=s.BETA)
     c.atomic(report_path, report)
     print("PREFLIGHT report: " + str(report_path), flush=True)

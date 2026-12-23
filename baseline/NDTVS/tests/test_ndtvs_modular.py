@@ -15,7 +15,7 @@ class ModularCompatibilityTests(unittest.TestCase):
         self.previous = {k:v for k,v in self.current.items() if not k.startswith('baseline/NDTVS/')}
         self.previous.update(self.registry['previous_v2_sources'])
         self.spec = {'algorithm':'ndtvs','version':n.VERSION,'qoe_definition':n.reward_spec(),
-                     'source_sha256':self.previous,'config':asdict(replace(n.HPPOConfig(),device='cpu'))}
+                     'source_sha256':self.previous,'config':asdict(replace(n.PolicyConfig(),device='cpu'))}
 
     def test_known_previous_v2_checkpoint_is_accepted(self):
         self.assertEqual(n.verify_checkpoint_source({'spec':self.spec},'ndtvs'),
@@ -25,7 +25,7 @@ class ModularCompatibilityTests(unittest.TestCase):
                          'verified-v2-module-refactor')
 
     def test_unknown_previous_source_and_changed_physics_are_rejected(self):
-        for key in ('baseline/NDTVS/ndtvs_common.py','proposed/hppo/env.py'):
+        for key in ('baseline/NDTVS/ndtvs_common.py','proposed/environment/simulator.py'):
             spec=copy.deepcopy(self.spec)
             spec['source_sha256'][key]='not-the-reviewed-source'
             with self.assertRaises(ValueError):n.verify_checkpoint_source({'spec':spec},'ndtvs')

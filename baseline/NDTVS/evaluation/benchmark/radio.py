@@ -2,8 +2,8 @@
 import math
 from dataclasses import replace
 from baseline.NDTVS.common.paths import HERE
-from env.p3.radio import rsu_link_capacity_bps, link_gain
-from hppo.env import uav_link_capacity_bps
+from proposed.environment.radio import rsu_link_capacity_bps, link_gain
+from proposed.environment.simulator import uav_link_capacity_bps
 
 
 def at_snr(cfg, mode, db, reference_distance=None):

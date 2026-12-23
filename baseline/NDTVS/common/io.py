@@ -7,7 +7,8 @@ import os
 from pathlib import Path
 import torch
 from baseline.NDTVS.common.paths import HERE
-from hppo.logger import jsonable
+from proposed.common.logger import jsonable
+from proposed.common.checkpoint import load_bundle
 
 
 def atomic(path, obj, binary=False):
@@ -44,5 +45,3 @@ def write_rows(path, rows):
     os.replace(tmp, path)
 
 
-def load_bundle(path):
-    return torch.load(path, map_location="cpu", weights_only=False)

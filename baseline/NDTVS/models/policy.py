@@ -6,7 +6,7 @@ import torch
 from torch import nn
 from torch.distributions import Categorical
 from baseline.NDTVS.common.paths import HERE
-from hppo.ppo import PPOAgent
+from proposed.models.ppo import PPOAgent
 
 
 def mlp(d):

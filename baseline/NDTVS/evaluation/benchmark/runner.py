@@ -19,7 +19,7 @@ import baseline.NDTVS.training.rollout as rollout
 
 
 def source_files():
-    files = sorted(p for p in (HERE/"evaluation/benchmark").glob("*.py") if p.name != "config.py")
+    files = sorted((HERE / "evaluation/benchmark").glob("*.py"))
     files += [HERE/"metrics/service.py", HERE/"plot/benchmark.py", HERE/"plot/benchmark_animation.py"]
     return {str(p.relative_to(HERE)):sha256(p) for p in files}
 
@@ -116,7 +116,7 @@ def run(s, mode="sweep"):
             durations.append(row["elapsed_s"])
     before = {name:policy_digest(policies[name]) for name in configs}
     budget, completed = c.Budget(s.WALLTIME_SECONDS,s.RESERVE_SECONDS), 0
-    observed_p = type("BenchmarkProposed",(PairingObserver,rollout.P3HierarchicalEnv),{})
+    observed_p = type("BenchmarkProposed",(PairingObserver,rollout.VideoEnv),{})
     observed_r = type("BenchmarkRSU",(PairingObserver,rollout.RSUEnv),{})
     try:
         for condition in cell_grid(spec,configs):
@@ -138,7 +138,7 @@ def run(s, mode="sweep"):
                         super().__init__(*a,**kw)
                         logs.append(self)
                 began = time.monotonic()
-                with patch.object(rollout,"QoELogger",CapturedLogger), patch.object(rollout,"P3HierarchicalEnv",observed_p), patch.object(rollout,"RSUEnv",observed_r):
+                with patch.object(rollout,"QoELogger",CapturedLogger), patch.object(rollout,"VideoEnv",observed_p), patch.object(rollout,"RSUEnv",observed_r):
                     row = c.episode(cfg,algorithm,policies[name],ids[i],selection[name]["dual"],False,directory,trace)
                 users = logs[0].user_rows()
                 validate_episode(row,users,cfg,algorithm,ids[i])

@@ -127,7 +127,7 @@ def configuration(d, c):
         ) if isinstance(v, list) else v
         for k, v in d.items()
     }
-    return c.HPPOConfig(**converted)
+    return c.PolicyConfig(**converted)
 
 
 def proposed_sources(hashes, shared, raw_config, c):
@@ -150,8 +150,8 @@ def proposed_sources(hashes, shared, raw_config, c):
 
 def load_proposed(item, device, shared, c):
     """Read either an atomic resume bundle or a verified legacy policy pair."""
-    from hppo.ppo import ARCHITECTURE_VERSION
-    from hppo.resume import FORMAT
+    from proposed.models.ppo import ARCHITECTURE_VERSION
+    from proposed.training.resume import FORMAT
 
     run_cfg = c.read_config(Path(item["config"]))
     raw = read_json(Path(item["config"]))
@@ -187,11 +187,7 @@ def load_proposed(item, device, shared, c):
             {"pair": extras[0]},
         )
 
-    bundle = c.torch.load(
-        Path(item["resume_checkpoint"]),
-        map_location="cpu",
-        weights_only=False,
-    )
+    bundle = c.load_bundle(Path(item["resume_checkpoint"]))
     require(
         isinstance(bundle, dict) and bundle.get("format") == FORMAT,
         "Unsupported HPPO resume checkpoint format",
@@ -199,7 +195,7 @@ def load_proposed(item, device, shared, c):
 
     raw_cfg = bundle["config"]
     require(
-        set(raw_cfg) == set(c.HPPOConfig.__dataclass_fields__),
+        set(raw_cfg) == set(c.PolicyConfig.__dataclass_fields__),
         "Resume checkpoint must contain a complete explicit HPPO config",
     )
     cfg = configuration(raw_cfg, c)

@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from baseline.NDTVS.common.io import atomic, load_bundle
 from baseline.NDTVS.common.config import read_config
-from hppo.verify_trace import _verify_physics
+from proposed.evaluation.verify import _verify_physics
 from baseline.NDTVS.rewards.qoe import PSNR_DB, QOE_WEIGHTS, REWARD_SCALE, reward_spec
 
 

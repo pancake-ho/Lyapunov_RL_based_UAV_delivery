@@ -95,9 +95,9 @@ def run(args):
                     directory = root / "episodes" / f"snr{delta:+d}_{name}_{ids[i]}_{uuid.uuid4().hex[:8]}"
                     trace = args.trace or i == 0
                     began = time.monotonic()
-                    observed_p = type("ObservedProposed", (PairingObserver, rollout.P3HierarchicalEnv), {})
+                    observed_p = type("ObservedProposed", (PairingObserver, rollout.VideoEnv), {})
                     observed_r = type("ObservedRSU", (PairingObserver, rollout.RSUEnv), {})
-                    with patch.object(rollout, "P3HierarchicalEnv", observed_p), patch.object(rollout, "RSUEnv", observed_r):
+                    with patch.object(rollout, "VideoEnv", observed_p), patch.object(rollout, "RSUEnv", observed_r):
                         row = c.episode(cfg, algorithm(name), policies[name], ids[i], cfg.dual_init, False, directory, trace)
                     check_rows([row], cfg, name, [ids[i]], fingerprints)
                     require(policy_digest(policies[name]) == before[name], "Policy changed during evaluation")

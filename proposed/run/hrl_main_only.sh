@@ -15,6 +15,7 @@ set -Eeuo pipefail
 
 : "${SLURM_JOB_ID:?Submit this script using sbatch}"
 cd -- "$SLURM_SUBMIT_DIR"
+export PYTHONPATH="$PWD/..${PYTHONPATH:+:$PYTHONPATH}"
 
 # Activate the existing training environment.
 set +u
@@ -70,7 +71,7 @@ trap cleanup EXIT
 observer_pid=$!
 
 # Start main training directly: no unit tests or smoke run.
-python -u -m hppo.train \
+python -u -m proposed.training.train \
     --mode train \
     --device cuda \
     --torch-num-threads 1 \

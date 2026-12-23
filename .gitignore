@@ -1,22 +1,18 @@
-# Python 필수
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.venv/
 venv/
 .env
-
-# 연구 데이터 (용량 큰 것들)
+.runtime-cache/
+slurm_logs/
+outputs/
+runs/
+logs/
+data/
+Paper/
+*.pt
+*.pth
 *.mp4
 *.avi
 *.yuv
-*.pth
-*.pt
-data/
-logs/
-2026_osia_RL_workshop/
-Hier_RL/
-Paper/
-research/Based_Code/
-/baseline/NDTVS/runs/
-/baseline/UAVRTV/runs/
-/slurm_logs/
-/proposed_validation_124_200/

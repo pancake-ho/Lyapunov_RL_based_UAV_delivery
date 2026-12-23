@@ -14,7 +14,8 @@ PROJECT = Path(__file__).resolve().parents[3]
 sys.path.insert(0,str(PROJECT))
 from baseline.NDTVS import api as c
 from baseline.NDTVS.evaluation.benchmark.settings import load,validate
-from baseline.NDTVS.evaluation.benchmark import runner,models,radio,submit
+from baseline.NDTVS.evaluation.benchmark import runner,models,radio
+from baseline.NDTVS.run import benchmark as submit
 from baseline.NDTVS.metrics.service import ServiceLogger
 from baseline.NDTVS.plot.benchmark import report,estimates
 from baseline.NDTVS.plot.benchmark_animation import export
@@ -76,7 +77,7 @@ def main():
     expect_error(lambda:validate(s))
     assert validate(s,require_snr=False) is s
     CHECKS.append('unanswered SNR choice is explicit; inspect remains available')
-    cfg=replace(c.HPPOConfig(),num_regions=2,users_per_region=2,num_frames=2,frame_slots=3,
+    cfg=replace(c.PolicyConfig(),num_regions=2,users_per_region=2,num_frames=2,frame_slots=3,
         hidden_dims=(32,32),rollout_scenarios=1,ppo_minibatch_size=32,ppo_update_epochs=1,
         device='cpu',lyapunov_v=50.,evaluation_warmup_frames=0,rsu_total_bandwidth_hz=3e6)
     fairness(cfg)
@@ -86,7 +87,7 @@ def main():
             evaluated=radio.at_snr(cfg,mode,db,distance)
             assert evaluated.rsu_total_power_w == cfg.rsu_total_power_w
             assert evaluated.uav_max_total_power_w == cfg.uav_max_total_power_w
-            capacities.append(__import__('env.p3.radio',fromlist=['rsu_link_capacity_bps']).rsu_link_capacity_bps(150,1,evaluated))
+            capacities.append(__import__('proposed.environment.radio',fromlist=['rsu_link_capacity_bps']).rsu_link_capacity_bps(150,1,evaluated))
         assert capacities == sorted(capacities) and len(set(capacities)) == 3
     expect_error(lambda:radio.at_snr(cfg,'received',25,None))
     CHECKS.append('all three SNR conventions exactly map to the requested ratio and increase capacity without changing power/battery')
